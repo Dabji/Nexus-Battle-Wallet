@@ -1,9 +1,9 @@
 # HU-22 — Créditos de victoria y progreso de cofre (Wallet)
 
-- **Task:** HU-22.2 ([Management #428](https://github.com/Nexus-Battle-VI/Nexus-Battle-Management/issues/428)).
-- **Historia:** [HU-22 #69](https://github.com/Nexus-Battle-VI/Nexus-Battle-Management/issues/69) · EPIC-06.
-- **Contrato del que parte, sin reabrirlo:** [hu-22-reward-contract-v1](https://github.com/Nexus-Battle-VI/Nexus-Battle-Infrastructure/blob/develop/docs/contracts/hu-22-reward-contract-v1.md) (Infrastructure, Task HU-22.1).
-- **Aclaraciones funcionales del PO:** [Management #69](https://github.com/Nexus-Battle-VI/Nexus-Battle-Management/issues/69), comentarios del 2026-09-22.
+- **Task:** HU-22.2 ([Management #428](https://github.com/Dabji/Nexus-Battle-Management/issues/428)).
+- **Historia:** [HU-22 #69](https://github.com/Dabji/Nexus-Battle-Management/issues/69) · EPIC-06.
+- **Contrato del que parte, sin reabrirlo:** [hu-22-reward-contract-v1](https://github.com/Dabji/Nexus-Battle-Infrastructure/blob/develop/docs/contracts/hu-22-reward-contract-v1.md) (Infrastructure, Task HU-22.1).
+- **Aclaraciones funcionales del PO:** [Management #69](https://github.com/Dabji/Nexus-Battle-Management/issues/69), comentarios del 2026-09-22.
 
 ## Qué implementa esta Task
 
@@ -45,8 +45,8 @@ No hay cron. Al leer o escribir el estado de una cuenta, si la identidad de sema
 
 ## Fuera de alcance de esta Task
 
-- Selección de la recompensa del cofre y su entrega a Player-Inventory: Combat (HU-22.3, [#429](https://github.com/Nexus-Battle-VI/Nexus-Battle-Management/issues/429)).
-- Presentación en Web: HU-22.5 ([#431](https://github.com/Nexus-Battle-VI/Nexus-Battle-Management/issues/431)).
+- Selección de la recompensa del cofre y su entrega a Player-Inventory: Combat (HU-22.3, [#429](https://github.com/Dabji/Nexus-Battle-Management/issues/429)).
+- Presentación en Web: HU-22.5 ([#431](https://github.com/Dabji/Nexus-Battle-Management/issues/431)).
 - HU-23 (apuesta), HU-30 (caída de ítems), HU-10 (recompensa de misión): no se tocan.
 
 ## Pruebas
