@@ -1,8 +1,8 @@
 # HU-86 — Créditos de premio en Wallet
 
 Implementación aditiva, con padre Wallet PR #29 (`90faf19bc28c0a9f929d7c77aae192c1b3a99642`).
-Refs Nexus-Battle-VI/Nexus-Battle-Management#472, #493, #494, #496.
-Contrato actualizado: [torneos-v3.0.0 revisión 5](https://github.com/Nexus-Battle-VI/Nexus-Battle-Infrastructure/blob/docs/torneos-v3-hu85-20261007/docs/contracts/torneos-v3.0.0.md). Conserva el wire de diez claves, con finalRoomId nullable para finales por ausencia. La publicación del PR no acredita aceptación funcional.
+Refs Dabji/Nexus-Battle-Management#472, #493, #494, #496.
+Contrato actualizado: [torneos-v3.0.0 revisión 5](https://github.com/Dabji/Nexus-Battle-Infrastructure/blob/docs/torneos-v3-hu85-20261007/docs/contracts/torneos-v3.0.0.md). Conserva el wire de diez claves, con finalRoomId nullable para finales por ausencia. La publicación del PR no acredita aceptación funcional.
 Registro/fees mantienen `torneos-hu77-84-78-hu83-v2.0.0`.
 
 ## Autoridad y referencias

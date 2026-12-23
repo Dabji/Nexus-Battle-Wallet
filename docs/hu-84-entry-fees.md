@@ -1,7 +1,7 @@
 # HU-84: cobro y compensación de inscripción en créditos
 
 Implementación local del contrato `torneos-hu77-84-78-hu83-v2.0.0`, sección Wallet de `hu-77-84-tournament-registration-v2.md`.
-Refs: Nexus-Battle-VI/Nexus-Battle-Management#468 y #467. El consumo en Tournament/Web y la aceptación integrada siguen pendientes.
+Refs: Dabji/Nexus-Battle-Management#468 y #467. El consumo en Tournament/Web y la aceptación integrada siguen pendientes.
 
 ## Rutas y autoridad
 

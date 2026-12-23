@@ -1,128 +1,228 @@
-# Nexus-Battle-Wallet
+<div align="center">
 
-Servicio de Nexus Battles VI para el bounded context **Wallet**: saldos de créditos, reservas y libro de movimientos.
+<img src="docs/media/logo.webp" alt="The Nexus Battles VI" width="420" />
 
-Custodia el saldo de créditos de cada jugador y es la **única** fuente de verdad de cuánto tiene, cuánto está reservado y por qué cambió. Ningún otro servicio guarda ni calcula saldos.
+# 💰 Nexus Battles VI — Wallet
 
-Este repositorio contiene código y Pull Requests. No contiene Issues ni Product Backlog: la fuente única de verdad es [Nexus-Battle-Management](https://github.com/Nexus-Battle-VI/Nexus-Battle-Management).
+**El banco del juego: saldo, reservas, apuestas y un libro de movimientos que no se borra.**
 
-- **Decisión que lo crea:** [ADR-019](https://github.com/Nexus-Battle-VI/Nexus-Battle-Infrastructure/blob/develop/docs/adr/ADR-019-sprint-2-bounded-contexts.md) (`Accepted`)
-- **Épicas:** [EPIC-07 Subasta](https://github.com/Nexus-Battle-VI/Nexus-Battle-Management/issues/7), [EPIC-06 Jugar Online](https://github.com/Nexus-Battle-VI/Nexus-Battle-Management/issues/6), [EPIC-08 Misiones](https://github.com/Nexus-Battle-VI/Nexus-Battle-Management/issues/8)
-- **Team propietario:** Team Gama
-- **Arquitectura interna:** Clean + Hexagonal ([ADR-002](https://github.com/Nexus-Battle-VI/Nexus-Battle-Infrastructure/blob/develop/docs/adr/ADR-002-backend-stack.md))
-- **Base de datos:** PostgreSQL, propia y exclusiva ([ADR-005](https://github.com/Nexus-Battle-VI/Nexus-Battle-Infrastructure/blob/develop/docs/adr/ADR-005-data-strategy.md))
-- **Puerto:** 3009
+<img src="https://img.shields.io/badge/NestJS-11-E0234E?style=for-the-badge&logo=nestjs&logoColor=white" alt="NestJS 11" />
+<img src="https://img.shields.io/badge/TypeScript-5.9-3178C6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript 5.9" />
+<img src="https://img.shields.io/badge/PostgreSQL-datos-4169E1?style=for-the-badge&logo=postgresql&logoColor=white" alt="PostgreSQL datos" />
+<img src="https://img.shields.io/badge/Pruebas-45%20archivos-C21325?style=for-the-badge&logo=jest&logoColor=white" alt="Pruebas 45 archivos" />
+<img src="https://img.shields.io/badge/Licencia-MIT-F2C14E?style=for-the-badge" alt="Licencia MIT" />
 
-## Estado
+<img src="docs/media/demo.gif" alt="Apuesta en el lobby, victoria con créditos y cofre, y actividad de subastas" width="800" />
 
-Desde el 2026-09-16 corre en producción en el nodo `app` y Caddy le envía `https://nexus.simuladorupbbga.app/api/v1/wallet*`. Arranca, verifica identidad, firma y comprueba el contrato interno, expone sus sondas y conecta con su base, que ya existe con usuario propio.
+[🎯 Qué hace](#-qué-hace) · [🧱 Arquitectura](#-arquitectura) · [⏳ Reservas](#-la-vida-de-una-reserva) · [🔧 Cómo se hizo](#-cómo-se-hizo) · [🚀 Pruébalo](#-pruébalo-en-tu-equipo) · [🇺🇸 English](#-english)
 
-**Primeras rutas de negocio: HU-22** (Task HU-22.2, ver [docs/hu-22-battle-rewards.md](docs/hu-22-battle-rewards.md)). `wallet_accounts` y `wallet_ledger` (migración `001-wallet-accounts`) son las primeras tablas; cualquier otra ruta bajo el prefijo sigue respondiendo `404` desde NestJS hasta que la HU correspondiente la añada.
+</div>
 
-**Créditos de misión: HU-10** (Task HU-10.3, ver [docs/hu-10-mission-reward-credits.md](docs/hu-10-mission-reward-credits.md)). `POST /api/internal/v1/wallet/credits/mission-reward` (solo `missions`) acredita solo el saldo, con su propio ledger (migración `006`) y sin tocar el progreso de victoria ni los cofres de HU-22.
+---
 
-**Créditos de inscripción: parte Wallet de HU-84** (ver [docs/hu-84-entry-fees.md](docs/hu-84-entry-fees.md)). Cobro y compensación internos exclusivos de `tournament`, durables e idempotentes; migración aditiva `008` sobre la `007` publicada de devoluciones parciales. Consumo en Tournament/Web y aceptación integrada pendientes.
+## 🎯 Qué hace
 
-## Qué posee este contexto
+Wallet es el **único lugar donde existen los créditos**. Ningún otro servicio guarda saldos: todos le piden reservar, cobrar o abonar, y él deja constancia de cada movimiento.
 
-- Saldo disponible y saldo reservado por jugador.
-- Reservas con caducidad (`ACTIVE` → `CAPTURED` | `RELEASED` | `EXPIRED`).
-- Libro de movimientos **insert-only**: cada cambio de saldo deja una entrada con su `operationId`.
-- Cuentas de sistema para comisiones (por ejemplo, las de publicación de subastas).
-- Progreso de créditos de victoria y contador semanal de cofres (HU-22).
+|                           |                                                          |
+| ------------------------- | -------------------------------------------------------- |
+| 💵 **Saldo**              | Disponible y reservado, por jugador                      |
+| ⏳ **Reservas**           | Con fecha de caducidad: se cobran, se liberan o vencen   |
+| ⚔️ **Batallas**           | 1, 2 o 4 créditos por victoria, y apuestas entre equipos |
+| 🎁 **Cofres**             | Uno cada 20 créditos ganados, máximo dos por semana      |
+| 🔨 **Subastas**           | Comisiones, pujas y compra inmediata                     |
+| 🗺️ **Misiones y torneos** | Recompensas, entradas y premios                          |
+| 📒 **Movimientos**        | Cada cambio queda escrito para siempre                   |
 
-Ningún otro servicio accede a este almacén, ni directamente ni con claves foráneas.
+<table>
+<tr>
+<td align="center" width="50%"><img src="docs/media/victoria.webp" alt="Resultado con créditos, cofre y apuesta" /><br /><sub>Créditos, cofre y apuesta tras ganar</sub></td>
+<td align="center" width="50%"><img src="docs/media/subastas.webp" alt="Subastas activas" /><br /><sub>Las pujas reservan créditos aquí</sub></td>
+</tr>
+</table>
 
-## Historias de Usuario que viven aquí
+<sub>Las pantallas son de [Nexus-Battle-Web](https://github.com/Dabji/Nexus-Battle-Web), grabadas con datos de prueba.</sub>
 
-| HU    | Historia                                                                                                          |
-| ----- | ----------------------------------------------------------------------------------------------------------------- |
-| HU-62 | [Comisión de publicación en subasta](https://github.com/Nexus-Battle-VI/Nexus-Battle-Management/issues/47)        |
-| HU-63 | [Reserva y liberación de créditos por puja](https://github.com/Nexus-Battle-VI/Nexus-Battle-Management/issues/48) |
-| HU-65 | [Liquidación de créditos al vendedor](https://github.com/Nexus-Battle-VI/Nexus-Battle-Management/issues/50)       |
-| HU-23 | [Apuesta de créditos en batalla](https://github.com/Nexus-Battle-VI/Nexus-Battle-Management/issues/70)            |
-| HU-22 | [Cofre por acumulación de créditos](https://github.com/Nexus-Battle-VI/Nexus-Battle-Management/issues/69)         |
-| HU-10 | [Recompensas en créditos por misión](https://github.com/Nexus-Battle-VI/Nexus-Battle-Management/issues/19)        |
-| HU-84 | [Créditos de inscripción al torneo](https://github.com/Nexus-Battle-VI/Nexus-Battle-Management/issues/468)        |
+## 🧱 Arquitectura
 
-## Integraciones previstas
+Clean + Hexagonal: el dominio no conoce NestJS ni la base de datos, y ESLint lo comprueba en cada PR.
 
-- **Entrada interna** (`/api/internal/v1/wallet/...`, HMAC): Auction, Combat y Missions reservan, capturan, liberan y acreditan. Tournament solo puede cobrar/compensar inscripción en sus rutas propias.
-- **Entrada pública** prevista: consulta del propio saldo con el `sub` del testimonio.
-- **Salida:** ninguna. Wallet no llama a otros servicios.
+```mermaid
+flowchart LR
+  web["🎮 Web"] -->|"HTTP + token"| entrada
+  otros["⚔️ Combat · 🔨 Auction<br/>🗺️ Missions · 🏆 Tournament"] -->|"HTTP firmado (HMAC)"| entrada
+  subgraph srv["💰 Wallet"]
+    direction LR
+    entrada["Adaptadores<br/>de entrada"] --> casos["Casos de uso"] --> dominio["Dominio<br/>saldo, reserva, movimiento"]
+    casos --> salida["Adaptadores<br/>de salida"]
+  end
+  salida --> base[("PostgreSQL")]
 
-Detalle en [docs/architecture.md](docs/architecture.md).
+```
 
-## Estructura
+- **No llama a ningún otro servicio.** Todos dependen de él; él, de nadie.
+- La base de datos **rechaza un saldo negativo** aunque el código se equivoque.
+- Los movimientos **se añaden, nunca se editan ni se borran**.
+- Repetir una operación con el mismo identificador devuelve el mismo resultado; con otro contenido, es un error.
+
+## ⏳ La vida de una reserva
+
+```mermaid
+stateDiagram-v2
+  direction LR
+  [*] --> Activa: se aparta el dinero
+  Activa --> Cobrada: ganaste la subasta
+  Activa --> Liberada: te superaron
+  Activa --> Vencida: nadie respondió a tiempo
+  Cobrada --> [*]
+  Liberada --> [*]
+  Vencida --> [*]
+```
+
+Una reserva siempre termina en un único estado. Si el servicio que la pidió se cae, **vence sola** y el dinero vuelve.
+
+La semana de los cofres se cuenta en hora de Bogotá, no en UTC: el límite se renueva cuando el jugador lo espera.
+
+## 🔧 Cómo se hizo
+
+A cargo de **Team Gama**. Empezó con las recompensas de batalla y fue sumando apuestas, subastas, misiones y torneos, siempre con la misma regla: apartar, y después cobrar o devolver.
+
+**Lo que se complicó**
+
+- **Sano por fuera, vacío por dentro.** El servicio respondía «healthy» en producción, pero su base no tenía ni una tabla: las migraciones eran un paso aparte que nadie ejecutó. Consultar el saldo fallaba para todo el mundo.
+- **Ganar sin haber apostado.** El reparto exigía que cada ganador tuviera su propia reserva. Quien ganaba en equipo sin apostar rompía la liquidación. Se corrigió la regla, no el caso.
+- **¿Cuándo empieza la semana?** El límite de cofres es semanal, y en UTC el día cambia a las 7 de la noche de Colombia. El Product Owner fijó la hora de Bogotá.
+
+## 🚀 Pruébalo en tu equipo
+
+Necesitas **Node.js 24**. Por defecto guarda en memoria, así que no hace falta Docker ni base de datos:
+
+```bash
+git clone https://github.com/Dabji/Nexus-Battle-Wallet.git
+cd Nexus-Battle-Wallet
+npm ci
+npm run build
+npm start
+```
+
+|                         |                                          |
+| ----------------------- | ---------------------------------------- |
+| Documentación de la API | <http://localhost:3009/api/docs>         |
+| Estado del servicio     | <http://localhost:3009/api/health/ready> |
+| Tu saldo                | <http://localhost:3009/api/v1/wallet/me> |
+
+Sin autenticación real, el saldo es el de un jugador de desarrollo. Los demás servicios lo mueven con peticiones firmadas.
+
+<details>
+<summary><b>🧪 Pruebas</b></summary>
+
+```bash
+npm run test:unit
+npm run test:integration
+npm run test:coverage   # falla por debajo del 80 %
+npm run test:db         # PostgreSQL real con Testcontainers; requiere Docker
+```
+
+</details>
+
+<details>
+<summary><b>📁 Estructura</b></summary>
 
 ```text
 src/
-  domain/            Entidades, objetos de valor, políticas y eventos
-  application/       Casos de uso, puertos, DTO y errores
-  adapters/
-    inbound/http/    Controladores, DTO HTTP y guards
-    outbound/        Persistencia, identidad, clientes de otros servicios
-  infrastructure/    config, observabilidad, salud, persistencia y composición
+├── domain/          Saldo, reservas y recompensas, sin dependencias
+├── application/     Casos de uso y puertos
+├── adapters/        HTTP y PostgreSQL
+└── infrastructure/  Configuración, migraciones, salud y arranque
 ```
 
-El dominio no importa NestJS, drivers ni adaptadores, y la aplicación depende solo de sus puertos: lo impide ESLint en CI. Los casos de uso son clases sin decoradores registradas con fábricas en `src/infrastructure/bootstrap/app.module.ts`.
+</details>
 
-## Verificación local
+## 📖 Documentación
 
-```bash
-npm ci
-npm run lint
-npm run format:check
-npm run typecheck
-npm run test:coverage
-npm run test:db        # requiere Docker: levanta PostgreSQL con Testcontainers
-npm run build
-```
+- [Guía técnica](docs/guia-tecnica.md): contratos, configuración y detalle de cada historia
+- [Arquitectura](docs/architecture.md) · [Recompensas y cofres](docs/hu-22-battle-rewards.md) · [Misiones](docs/hu-10-mission-reward-credits.md)
+- [Entradas de torneo](docs/hu-84-entry-fees.md) · [Premios de torneo](docs/hu-86-tournament-prize.md)
+- [🎓 Aprende con este repositorio](LEARN.md) · [Cómo contribuir](CONTRIBUTING.md) · [Seguridad](SECURITY.md) · [Cambios](CHANGELOG.md)
 
-Cobertura mínima del **80 %** en ambas suites; por debajo, el comando falla.
+## 🧩 Parte de Nexus Battles VI
 
-Para PostgreSQL local, `TEST_DATABASE_URL` identifica una conexión administrativa de pruebas con permiso para crear bases. Cada suite crea y elimina una base independiente; no modifica las tablas de esa base administrativa. Sin la variable se conserva PostgreSQL 17 con Testcontainers en CI.
+|     | Repositorio                                                                | Qué hace                                   | Datos / tecnología |
+| --- | -------------------------------------------------------------------------- | ------------------------------------------ | ------------------ |
+| 🎮  | [Web](https://github.com/Dabji/Nexus-Battle-Web)                           | La aplicación: todo lo que ve el jugador   | React              |
+| 🔐  | [Account](https://github.com/Dabji/Nexus-Battle-Account)                   | Registro, sesión, roles y sanciones        | PostgreSQL         |
+| 🎒  | [Player-Inventory](https://github.com/Dabji/Nexus-Battle-Player-Inventory) | Héroes, equipamiento, cofres e inventario  | MongoDB            |
+| 📚  | [Catalog](https://github.com/Dabji/Nexus-Battle-Catalog)                   | Productos, habilidades y su administración | MongoDB            |
+| 🛒  | [Commerce](https://github.com/Dabji/Nexus-Battle-Commerce)                 | Carrito, pedidos y pago simulado           | PostgreSQL         |
+| ⚔️  | [Combat](https://github.com/Dabji/Nexus-Battle-Combat)                     | Batallas por turnos, chat e IA de combate  | MongoDB            |
+| 🗺️  | [Missions](https://github.com/Dabji/Nexus-Battle-Missions)                 | Misiones, dificultades y recompensas       | PostgreSQL         |
+| 🏆  | [Tournament](https://github.com/Dabji/Nexus-Battle-Tournament)             | Torneos de doble eliminación               | PostgreSQL         |
+| 🔨  | [Auction](https://github.com/Dabji/Nexus-Battle-Auction)                   | Subastas, pujas y puja automática          | PostgreSQL         |
+| 💰  | **Wallet** ← estás aquí                                                    | Créditos, reservas y apuestas              | PostgreSQL         |
+| 💬  | [Community](https://github.com/Dabji/Nexus-Battle-Community)               | Comentarios, reseñas y moderación          | PostgreSQL         |
+| 🔔  | [Notifications](https://github.com/Dabji/Nexus-Battle-Notifications)       | Avisos en la campana y correos             | MongoDB            |
+| 🤖  | [Chatbot](https://github.com/Dabji/Nexus-Battle-Chatbot)                   | Asistente propio en Python, sin LLM        | PostgreSQL         |
+| ☁️  | [Infrastructure](https://github.com/Dabji/Nexus-Battle-Infrastructure)     | AWS con Terraform, ADR y despliegue        | Terraform          |
+| 📋  | [Management](https://github.com/Dabji/Nexus-Battle-Management)             | Backlog, historias de usuario y Scrum      | GitHub Projects    |
 
-## Configuración
+## 👥 Quiénes lo construyeron
 
-Ver [.env.example](.env.example). Las reglas que hacen fallar el arranque son deliberadas:
+<table>
+<tr>
+<td align="center" width="140"><a href="https://github.com/Dabji"><img src="https://github.com/Dabji.png?size=120" width="64" alt="Dabji" /><br /><sub><b>Dabji</b></sub></a><br /><sub>Team Alfa</sub></td>
+<td align="center" width="140"><a href="https://github.com/Santiagovi2006"><img src="https://github.com/Santiagovi2006.png?size=120" width="64" alt="Santiagovi2006" /><br /><sub><b>Santiagovi2006</b></sub></a><br /><sub>Team Gama</sub></td>
+<td align="center" width="140"><a href="https://github.com/josemora090525"><img src="https://github.com/josemora090525.png?size=120" width="64" alt="josemora090525" /><br /><sub><b>josemora090525</b></sub></a><br /><sub>Team Alfa</sub></td>
+<td align="center" width="140"><a href="https://github.com/mateo181230-cmyk"><img src="https://github.com/mateo181230-cmyk.png?size=120" width="64" alt="mateo181230-cmyk" /><br /><sub><b>mateo181230-cmyk</b></sub></a><br /><sub>Team Beta</sub></td>
+<td align="center" width="140"><a href="https://github.com/Richard117297"><img src="https://github.com/Richard117297.png?size=120" width="64" alt="Richard117297" /><br /><sub><b>Richard117297</b></sub></a><br /><sub>Team Alfa</sub></td>
+<td align="center" width="140"><a href="https://github.com/xocamacho"><img src="https://github.com/xocamacho.png?size=120" width="64" alt="xocamacho" /><br /><sub><b>xocamacho</b></sub></a><br /><sub>Team Gama</sub></td>
+</tr>
+</table>
 
-| Situación                                             | Resultado                |
-| ----------------------------------------------------- | ------------------------ |
-| `NODE_ENV=production` con `AUTH_MODE=disabled`        | **No arranca** (ADR-004) |
-| `NODE_ENV=production` con `PERSISTENCE_DRIVER=memory` | **No arranca** (ADR-019) |
-| `PERSISTENCE_DRIVER=postgres` sin `DATABASE_URL`      | **No arranca**           |
-| `AUTH_MODE=jwt` sin pool o cliente                    | **No arranca**           |
+<sub>Según el historial de este repositorio. El equipo completo, de 18 personas, está en [Nexus-Battle-Web](https://github.com/Dabji/Nexus-Battle-Web#-equipo).</sub>
 
-## Identidad y autorización
+## 📄 Licencia
 
-- **Toda ruta nace protegida.** El guard es global; abrir una ruta exige `@Public()`.
-- La identidad sale del token de acceso verificado contra el JWKS del pool (`aws-jwt-verify`), nunca del cuerpo ni de la URL.
-- `@Roles(...)` restringe por rol; `SUPER_ADMINISTRATOR` satisface lo que se exige a `ADMINISTRATOR`, y no al revés.
-- Las rutas `@InternalOnly()` exigen firma HMAC-SHA256 (`x-internal-service`, `x-internal-timestamp`, `x-internal-signature`) de un servicio de la lista `INTERNAL_CALLERS`. Sin secreto configurado responden `503`. Caddy bloquea `/api/internal*` desde fuera.
+Código bajo [licencia MIT](LICENSE). Proyecto académico de la Universidad Pontificia Bolivariana (UPB). El arte y la marca que aparecen en las capturas se rigen por el [inventario de recursos de Web](https://github.com/Dabji/Nexus-Battle-Web/blob/main/docs/assets/inventario-activos.md).
 
-## Sondas
+---
 
-| Ruta                    | Semántica                                     |
-| ----------------------- | --------------------------------------------- |
-| `GET /api/health/live`  | El proceso responde. No consulta dependencias |
-| `GET /api/health/ready` | Hace ping a PostgreSQL. `503` si no responde  |
-| `GET /api/version`      | Servicio, versión y entorno                   |
+<div align="center">
 
-## Ramas
+## 🇺🇸 English
 
-`main` y `develop` están protegidas. Todo Pull Request va a **`develop`**; `main` solo recibe la promoción completa de `develop`, y el workflow `Flujo de ramas` lo hace cumplir. Ver [CONTRIBUTING.md](CONTRIBUTING.md).
+</div>
 
-## Licencia
+**Wallet** is the only place where credits exist in Nexus Battles VI. Other services ask it to hold, charge or pay; it records every movement.
 
-Licensing pending project governance.
+- **Append-only ledger:** entries are never edited or deleted.
+- **Holds that expire**, so a crashed caller never traps a player's money.
+- **The database refuses negative balances**, even if the code is wrong.
+- **Idempotent operations** for battles, auctions, missions and tournaments.
+- **Clean + Hexagonal**, 45 test files and an 80% coverage floor.
 
-## Premio de torneo HU-86
+**Run it:** `npm ci && npm run build && npm start` with Node.js 24. It stores data in memory by default; API docs at <http://localhost:3009/api/docs>.
 
-`POST /api/internal/v1/wallet/credits/tournament-prize` recibe un derecho CREDITS
-firmado exclusivamente por Tournament. PostgreSQL confirma saldo, ledger y recibo
-en una transacción; el replay recupera el mismo UUID. El scope de operationId incluye
-cobros/devoluciones HU-84 y premios, con migración aditiva 009 sobre 008.
-`amount` es texto entero exacto; se conservan los medios créditos existentes.
-La ruta requiere `PERSISTENCE_DRIVER=postgres`; en memoria responde 503.
-Ver [contrato, autoridad, errores, precisión y pruebas](docs/hu-86-tournament-prize.md).
+<details>
+<summary><b>All 15 repositories</b></summary>
+
+|     | Repository                                                                 | What it does                            | Data / tech     |
+| --- | -------------------------------------------------------------------------- | --------------------------------------- | --------------- |
+| 🎮  | [Web](https://github.com/Dabji/Nexus-Battle-Web)                           | The app: everything the player sees     | React           |
+| 🔐  | [Account](https://github.com/Dabji/Nexus-Battle-Account)                   | Sign-up, sessions, roles and sanctions  | PostgreSQL      |
+| 🎒  | [Player-Inventory](https://github.com/Dabji/Nexus-Battle-Player-Inventory) | Heroes, gear, chests and inventory      | MongoDB         |
+| 📚  | [Catalog](https://github.com/Dabji/Nexus-Battle-Catalog)                   | Products, skills and their back office  | MongoDB         |
+| 🛒  | [Commerce](https://github.com/Dabji/Nexus-Battle-Commerce)                 | Cart, orders and simulated checkout     | PostgreSQL      |
+| ⚔️  | [Combat](https://github.com/Dabji/Nexus-Battle-Combat)                     | Turn-based battles, chat and combat AI  | MongoDB         |
+| 🗺️  | [Missions](https://github.com/Dabji/Nexus-Battle-Missions)                 | Missions, difficulties and rewards      | PostgreSQL      |
+| 🏆  | [Tournament](https://github.com/Dabji/Nexus-Battle-Tournament)             | Double-elimination tournaments          | PostgreSQL      |
+| 🔨  | [Auction](https://github.com/Dabji/Nexus-Battle-Auction)                   | Auctions, bids and auto-bid             | PostgreSQL      |
+| 💰  | **Wallet** ← you are here                                                  | Credits, holds and stakes               | PostgreSQL      |
+| 💬  | [Community](https://github.com/Dabji/Nexus-Battle-Community)               | Comments, reviews and moderation        | PostgreSQL      |
+| 🔔  | [Notifications](https://github.com/Dabji/Nexus-Battle-Notifications)       | In-app alerts and emails                | MongoDB         |
+| 🤖  | [Chatbot](https://github.com/Dabji/Nexus-Battle-Chatbot)                   | In-house Python assistant, no LLM       | PostgreSQL      |
+| ☁️  | [Infrastructure](https://github.com/Dabji/Nexus-Battle-Infrastructure)     | AWS with Terraform, ADRs and deployment | Terraform       |
+| 📋  | [Management](https://github.com/Dabji/Nexus-Battle-Management)             | Backlog, user stories and Scrum         | GitHub Projects |
+
+</details>
+
+Code under the [MIT License](LICENSE). Academic project of the Universidad Pontificia Bolivariana (UPB).

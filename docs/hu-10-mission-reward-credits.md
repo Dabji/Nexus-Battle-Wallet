@@ -1,6 +1,6 @@
 # HU-10 — Créditos de finalización de misión (Wallet)
 
-Wallet es la única autoridad del saldo y del ledger de créditos. Missions le pide acreditar los créditos de finalización de una misión por una operación **propia y distinta** de la de batalla de HU-22. El contrato completo vive en Infrastructure y **no se duplica aquí**: [`hu-10-mission-completion-reward-v1` §9](https://github.com/Nexus-Battle-VI/Nexus-Battle-Infrastructure/blob/develop/docs/contracts/hu-10-mission-completion-reward-v1.md).
+Wallet es la única autoridad del saldo y del ledger de créditos. Missions le pide acreditar los créditos de finalización de una misión por una operación **propia y distinta** de la de batalla de HU-22. El contrato completo vive en Infrastructure y **no se duplica aquí**: [`hu-10-mission-completion-reward-v1` §9](https://github.com/Dabji/Nexus-Battle-Infrastructure/blob/develop/docs/contracts/hu-10-mission-completion-reward-v1.md).
 
 ## Qué implementa
 
